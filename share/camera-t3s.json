@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "model": "pinhole",
+ "w": 384,
+ "h": 288,
+ "fx": 764.384,
+ "fy": 765.7608,
+ "cx": 191.5,
+ "cy": 143.5,
+ "k": [
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "head_from_cam": [
+  0.9997215,
+  0.0065228,
+  -0.0226786,
+  -0.0045745,
+  2.91e-05,
+  -0.9613783,
+  -0.2752304,
+  0.0556114,
+  -0.023598,
+  0.2751531,
+  -0.9611108,
+  0.0
+ ],
+ "rms_deg": 0.0,
+ "fitted_at": "2026-12-31T00:00:00Z",
+ "from": [
+  "datasheet field of view estimate (28.2 x 21.3 deg, 13 mm lens); lens pose copied from the P2 Pro front-centre mount"
+ ],
+ "notes": "starter camera model for an InfiRay T3S (384 x 288): intrinsics from the datasheet FOV, not fitted; the lens pose is a guess for a front-centre mount and needs nudging or a proper fit. Copy to ~/.config/heatlayer/camera.json (or nudge from it)."
+}

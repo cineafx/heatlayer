@@ -49,7 +49,7 @@ rm -rf "$tmp"
 mkdir -p "$tmp/bin" "$tmp/lib" "$tmp/share" "$bindir" "$unitdir"
 cp -L "$here/bin/$name" "$tmp/bin/"
 cp -L "$here"/lib/*.py "$tmp/lib/"
-cp -L "$here/share/camera-default.json" "$tmp/share/"
+cp -L "$here"/share/*.json "$tmp/share/"
 cp -L "$here/uninstall.sh" "$tmp/"
 echo "building heatlayer-overlay..."
 nice -n 10 g++ -O2 -o "$tmp/heatlayer-overlay" "$here/src/heatlayer-overlay.cpp" -I"$headers" \

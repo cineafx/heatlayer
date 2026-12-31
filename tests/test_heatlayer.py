@@ -376,15 +376,15 @@ class Install(unittest.TestCase):
                 r = subprocess.run([os.path.join(ROOT, "install.sh")], env=env, capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
             share = os.path.join(home, ".local", "share", "heatlayer")
-            for p in ("bin/heatlayer", "lib/p2thermal.py", "lib/uvclite.py", "lib/thermaldash.py", "heatlayer-overlay",
-                      "share/camera-default.json"):
+            for p in ("bin/heatlayer", "lib/p2thermal.py", "lib/uvclite.py", "lib/thermaldash.py", "lib/cameras.py",
+                      "lib/thermalt3s.py", "heatlayer-overlay", "share/camera-default.json", "share/camera-t3s.json"):
                 self.assertTrue(os.path.exists(os.path.join(share, p)), p)
                 self.assertFalse(os.path.islink(os.path.join(share, p)), p)
             self.assertTrue(os.path.islink(os.path.join(home, ".local", "bin", "heatlayer")))
             self.assertIn("enable heatlayer-dash.service", open(log).read())
             run = os.path.join(t, "run")                         # the installed copy finds its shipped camera model
             os.makedirs(run)
-            env2 = dict(env, XDG_RUNTIME_DIR=run)
+            env2 = dict(env, XDG_RUNTIME_DIR=run, HEATLAYER_CAMERA_DETECT="0")
             env2.pop("HEATLAYER_DEFAULT_CAMERA", None)
             r = subprocess.run([os.path.join(home, ".local", "bin", "heatlayer"), "status"], env=env2,
                                capture_output=True, text=True)

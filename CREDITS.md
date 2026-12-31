@@ -18,6 +18,16 @@ The P2 Pro's USB stream (256 × 384 YUYV at 25 fps: the camera's own picture in 
 heatlayer's USB reader (`lib/uvclite.py`) is a plain UVC 1.x client written from the USB Video Class
 specification; it sends no vendor-specific commands to the camera.
 
+## InfiRay/Xtherm T3S protocol and thermometry
+
+heatlayer's T3S support (`lib/thermalt3s.py`) uses the Xtherm command set and frame/metadata layout
+(the 4 metadata rows, UVC Zoom Absolute command 0x8004 and the radiometric model) documented by
+Netman's InfiCam and diminDDL's InfiCamPlus:
+
+- [diminDDL/InfiCamPlus](https://github.com/diminDDL/InfiCamPlus) (MIT; bundled libuvc BSD, libusb LGPL)
+
+The pure-Python decoder is heatlayer's own port, checked against a real T3S-A13 capture.
+
 ## SteamVR room-depth mesh
 
 The fact that SteamVR's passthrough depth mesh can be read by a background OpenVR client, and the names of the

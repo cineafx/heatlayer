@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""heatlayer: an InfiRay P2 Pro thermal camera on the Steam Frame, shown over passthrough.
+"""heatlayer: an InfiRay P2 Pro or Xtherm T3S thermal camera on the Steam Frame, shown over passthrough.
 
   heatlayer show [--pal iron|rainbow|grey] [--flip h|v|hv] [--fps 15] [--alpha 0.55]
                                      turn the thermal view on (settings below are remembered)
@@ -83,6 +83,7 @@ sys.dont_write_bytecode = True                  # no __pycache__ beside the inst
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import p2thermal as p2  # noqa: E402
+import cameras  # noqa: E402
 import thermaldash  # noqa: E402
 import thermalnative  # noqa: E402
 
@@ -118,16 +119,17 @@ def no_record_refuse(tool, what):
         print(f"{tool}: not recording {what}: the no-record switch is on ({why})", file=sys.stderr)
         sys.exit(77)
 
-VID, PID = 0x0BDA, 0x5830                       # InfiRay P2 Pro ("USB Camera")
 OVERLAY = os.environ.get("HEATLAYER_OVERLAY") or os.path.join(HERE, "..", "heatlayer-overlay")  # env: tests
 CONFIG = os.path.expanduser(os.path.join(os.environ.get("XDG_CONFIG_HOME", "~/.config"), "heatlayer"))
 LEGACY_CONFIG = os.path.join(os.path.dirname(CONFIG), "frame-thermal")   # the tool's name before heatlayer
 SETTINGS = os.path.join(CONFIG, "view.json")
 HOOK = os.path.join(CONFIG, "on-change")
 CAMERA_JSON = os.path.join(CONFIG, "camera.json")   # your own camera model (docs/camera-json.md): always wins
-# the shipped one, fitted for a P2 Pro at the front centre of the visor; used when CAMERA_JSON does not exist
-DEFAULT_CAMERA = os.environ.get("HEATLAYER_DEFAULT_CAMERA") or \
-    os.path.normpath(os.path.join(HERE, "..", "share", "camera-default.json"))   # env: tests
+# the shipped ones: camera-default.json is fitted for a P2 Pro at the front centre of the visor;
+# camera-t3s.json is the T3S starter model (chosen automatically when a T3S is connected)
+SHARE = os.path.normpath(os.path.join(HERE, "..", "share"))
+SHIPPED_DEFAULT_CAMERA = os.path.join(SHARE, "camera-default.json")
+DEFAULT_CAMERA = os.environ.get("HEATLAYER_DEFAULT_CAMERA") or SHIPPED_DEFAULT_CAMERA   # env: tests
 BAT = "/sys/class/power_supply/max1720x_bat_7-36"
 
 # The picture is a head-locked quad at the camera's field of view, `dist` metres out along the camera's axis.
@@ -271,8 +273,7 @@ def hook(st, on):
 
 
 def camera(**kw):
-    import uvclite
-    return uvclite.UvcCam(VID, PID, fmt=1, frame=2, interval=400000, **kw)
+    return cameras.open_camera(**kw)
 
 
 # ------------------------------------------------------------------ where the picture sits
@@ -298,31 +299,31 @@ def external_depth():
     return None
 
 
-def panel_pose(v, dist):
+def panel_pose(v, dist, pic_w=p2.W):
     """heatlayer-overlay's pose line: x y z yaw pitch roll width, in the head's frame (x right, y up, -z ahead).
     A quad `dist` m out along the camera's axis, as wide as the camera's field of view at that distance. Things at
     that distance line up exactly; nearer or farther ones are off by the camera-to-eye offset over the distance.
     The number strip hangs under the picture, so the quad is lowered by half of it to keep the picture centred."""
     w = 2 * dist * math.tan(math.radians(v["fov"]) / 2)
     sy = float(v.get("sy", 1.0) or 1.0)
-    drop = (p2.STRIP / 2) * w / p2.W * sy
+    drop = (p2.STRIP / 2) * w / pic_w * sy
     yaw, pitch = math.radians(v["yaw"]), math.radians(v["pitch"])
     fx, fy, fz = math.sin(yaw) * math.cos(pitch), -math.sin(pitch), -math.cos(yaw) * math.cos(pitch)
     return (v["dx"] + dist * fx, v["dy"] + dist * fy - drop, dist * fz, -v["yaw"], -v["pitch"], v["roll"], w,
             1.0 / sy)
 
 
-def pose_line(st, dist):
-    return (" ".join(f"{x:.4f}" for x in panel_pose(st, dist)) + "\n").encode()
+def pose_line(st, dist, pic_w=p2.W):
+    return (" ".join(f"{x:.4f}" for x in panel_pose(st, dist, pic_w)) + "\n").encode()
 
 
-def view_line(st):
+def view_line(st, pic_w=p2.W, pic_h=p2.H):
     """heatlayer-overlay --stereo's sidecar F.rgba.view: the camera's calibration, so the overlay can re-sample the
     picture for each eye through the depth mesh. "yaw pitch roll fov sy dx dy pic_w pic_h" (degrees, metres, pixels;
     the picture is the top pic_h rows of the texture, the number strip below it)."""
     vals = [float(st.get(k, VIEW[k]) or 0.0) for k in ("yaw", "pitch", "roll", "fov", "sy", "dx", "dy")]
     vals[4] = vals[4] or 1.0
-    return (" ".join(f"{x:.4f}" for x in vals) + f" {p2.W} {p2.H}\n").encode()
+    return (" ".join(f"{x:.4f}" for x in vals) + f" {pic_w} {pic_h}\n").encode()
 
 
 def anchor_of(st):
@@ -364,11 +365,19 @@ _camera_cache = {}
 
 def camera_path():
     """(path, source): your camera.json when it exists (even a broken one: yours always wins, and status says why it
-    is unusable), else the shipped default; source "user" | "default" | None (neither there)."""
+    is unusable), else the shipped default for the connected camera (T3S gets camera-t3s.json); source "user" |
+    "default" | None (neither there)."""
     if os.path.lexists(CAMERA_JSON):
         return CAMERA_JSON, "user"
-    if os.path.exists(DEFAULT_CAMERA):
-        return DEFAULT_CAMERA, "default"
+    path = DEFAULT_CAMERA
+    if path == SHIPPED_DEFAULT_CAMERA and not os.environ.get("HEATLAYER_DEFAULT_CAMERA"):
+        prof = cameras.connected_profile()
+        if prof and prof.get("camera_file"):
+            alt = os.path.join(SHARE, prof["camera_file"])
+            if os.path.exists(alt):
+                path = alt
+    if os.path.exists(path):
+        return path, "default"
     return CAMERA_JSON, None
 
 
@@ -490,13 +499,14 @@ def cmd_show_run(a):
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    live = dict(st=load_settings(), dist=None, view=None, mesh=None, no_mesh=None, hands=None)
+    live = dict(st=load_settings(), dist=None, view=None, mesh=None, no_mesh=None, hands=None,
+                pic_w=p2.W, pic_h=p2.H)
     open(os.path.join(d, "overlay.log"), "wb").close()  # a fresh log each view (RAM; it goes when you log out)
-    put(tex + ".pose", pose_line(live["st"], depth_of(live["st"])))
+    put(tex + ".pose", pose_line(live["st"], depth_of(live["st"]), live["pic_w"]))
     live["opts"] = opts_line(live["st"])
     put(tex + ".opts", live["opts"])
     if live["st"].get("stereo") or model_of(live["st"]) == "camera":
-        live["view"] = view_line(live["st"])
+        live["view"] = view_line(live["st"], live["pic_w"], live["pic_h"])
         put(tex + ".view", live["view"])
 
     def follow():
@@ -507,11 +517,12 @@ def cmd_show_run(a):
             st = load_settings()
             want = depth_of(st, external_depth() if st.get("depth") == "external" else None)
             shown = want if shown is None else math.exp(math.log(shown) + 0.35 * (math.log(want) - math.log(shown)))
-            line = pose_line(st, shown)
+            pic_w, pic_h = live.get("pic_w", p2.W), live.get("pic_h", p2.H)
+            line = pose_line(st, shown, pic_w)
             if line != last:
                 put(tex + ".pose", line)
                 last = line
-            vline = view_line(st) if st.get("stereo") or model_of(st) == "camera" else None
+            vline = view_line(st, pic_w, pic_h) if st.get("stereo") or model_of(st) == "camera" else None
             if vline != live.get("view"):              # written only while stereo (or the camera model) is on
                 if vline:
                     put(tex + ".view", vline)
@@ -556,9 +567,19 @@ def cmd_show_run(a):
         for t, data in frames_from(a.from_file):
             if stop.is_set():
                 break
+            try:
+                f = p2.make_frame(data, t)
+            except ValueError:                          # a mode-transition or damaged frame: skip it
+                continue
             n += 1
             now = time.monotonic()
             st = live["st"]
+            if (f.width, f.height) != (live["pic_w"], live["pic_h"]):
+                live["pic_w"], live["pic_h"] = f.width, f.height
+                put(tex + ".pose", pose_line(st, depth_of(st), f.width))
+                if st.get("stereo") or model_of(st) == "camera":
+                    live["view"] = view_line(st, f.width, f.height)
+                    put(tex + ".view", live["view"])
             off_after = 60 * float(st.get("idle_off_min") or 0)
             if off_after > 0 and idle["since"] is not None and now - idle["since"] >= off_after:
                 print(f"heatlayer: SteamVR in standby or away for {off_after / 60:g} min; turning the view off",
@@ -570,7 +591,6 @@ def cmd_show_run(a):
             t_mono = mono_of(t)                         # when the frame reached us, on the overlay's clock
             if tap_wanted(d):
                 put(os.path.join(d, "tap.p2"), struct.pack("<d", t_mono) + bytes(data))
-            f = p2.Frame(data, t)
             w, h, rgba = p2.texture(f, pal=st.get("pal", "iron"), flip=st.get("flip", ""),
                                     markers=st.get("marks", True), readout=st.get("readout", True),
                                     note=read_note(d))
@@ -1160,7 +1180,9 @@ def cmd_dash(a):
 # ------------------------------------------------------------------ the camera on its own
 def cmd_probe(a):
     with camera() as c:
-        print(json.dumps(dict(probe=c.probe, alt=c.alt, packet=c.pkt, endpoint=hex(c.ep),
+        prof = c.profile or {}
+        print(json.dumps(dict(camera=prof.get("name"), label=prof.get("label"), probe=c.probe, alt=c.alt,
+                              packet=c.pkt, endpoint=hex(c.ep),
                               frames=[f[2:] for f in c.frames_offered])))
     return 0
 
@@ -1182,15 +1204,24 @@ def cmd_grab(a):
         p2.write_header(out)
         th = threading.Thread(target=writer, daemon=True)
         th.start()
-    with camera() as c:
-        for t, data in c.frames(n=a.n):
-            if a.raw:
+    if a.n > 0:
+        with camera() as c:
+            got = 0
+            for t, data in c.frames():
                 try:
-                    q.put_nowait((t, data))
-                except queue.Full:
-                    unsent[0] += 1
-            else:
-                print(json.dumps(dict(t=round(t, 3), **p2.Frame(data, t).stats())), flush=True)
+                    st = p2.make_frame(data, t).stats()
+                except ValueError:
+                    continue
+                if a.raw:
+                    try:
+                        q.put_nowait((t, data))
+                    except queue.Full:
+                        unsent[0] += 1
+                else:
+                    print(json.dumps(dict(t=round(t, 3), **st)), flush=True)
+                got += 1
+                if got >= a.n:
+                    break
     if a.raw:
         q.put(None)
         th.join()
@@ -1260,7 +1291,7 @@ def cmd_tap(a):
                     blob = open(os.path.join(d, "tap.p2"), "rb").read()
                 except OSError:
                     blob = b""
-                if len(blob) == 8 + p2.FRAME and blob[:8] != last:
+                if len(blob) > 8 and blob[:8] != last:
                     last = blob[:8]
                     p2.write_frame(out, blob[8:], struct.unpack("<d", blob[:8])[0])
                     out.flush()
@@ -1308,7 +1339,7 @@ def cmd_render(a):
     with open(a.file, "rb") as fh:
         for i, (t, data) in enumerate(p2.read_rec(fh)):
             if i == a.at:
-                w, h, rgba = p2.texture(p2.Frame(data, t), pal=a.pal, flip=a.flip)
+                w, h, rgba = p2.texture(p2.make_frame(data, t), pal=a.pal, flip=a.flip)
                 with open(a.png, "wb") as out:
                     out.write(p2.png(w, h, rgba))
                 print(a.png, w, h)

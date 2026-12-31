@@ -4,8 +4,10 @@ heatlayer draws the heat picture as seen by a real camera: for each eye, each su
 depth mesh the passthrough is projected onto) is looked up in the thermal camera through this model, so warm things
 land where you see them, near and far. The model is the camera's lens and where it sits on the headset.
 
-heatlayer ships one, `share/camera-default.json`, fitted for an InfiRay P2 Pro mounted at the **front centre of
-the visor, angled about 16° down**. If your camera sits elsewhere, put your own at
+heatlayer ships `share/camera-default.json`, fitted for an InfiRay P2 Pro mounted at the **front centre of the
+visor, angled about 16° down**, and `share/camera-t3s.json`, a starter model for the T3S (384 x 288, datasheet FOV;
+its lens pose is a guess and needs nudging/fitting). When a T3S is connected and you have no user file, heatlayer
+uses the T3S starter automatically. If your camera sits elsewhere, put your own at
 `~/.config/heatlayer/camera.json`: when that file exists it is always used instead of the default (if it is
 unusable, `heatlayer status` says why under `camera`, and the view falls back to a flat panel). Remove it to go
 back to the default. The file is read when the view starts and again whenever it changes.

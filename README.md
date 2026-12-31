@@ -1,6 +1,6 @@
 # heatlayer
 
-Thermal vision on the Steam Frame: an InfiRay P2 Pro thermal camera on the front of the headset, its heat picture
+Thermal vision on the Steam Frame: an InfiRay P2 Pro or Xtherm T3S thermal camera on the front of the headset, its heat picture
 laid over passthrough and lined up with the room.
 
 ![A cat in an open suitcase, a stove and a Christmas tree, seen as heat over the headset's passthrough](docs/media/heatlayer-reel.gif)
@@ -29,7 +29,14 @@ described below.*
     checked on a freshly reset headset.
   - **A terminal on the headset itself**, in desktop mode (enter it from the dashboard each time; don't make it the
     startup session).
-- An **InfiRay P2 Pro**, the USB-C version (it shows up as `0bda:5830`, "USB Camera").
+- An **InfiRay P2 Pro** (USB ID `0bda:5830`, "USB Camera") or an **InfiRay/Xtherm T3S** (USB ID `1514:0001`, "T3S-A13").
+  The P2 Pro is the camera the shipped mount and camera model were fitted for; the T3S is supported by
+  `lib/thermalt3s.py` (384 x 288 picture, 4 metadata rows, Xtherm radiometric conversion). When a T3S is connected
+  and you have no `~/.config/heatlayer/camera.json`, heatlayer uses the starter model `share/camera-t3s.json`;
+  nudge or fit it to save your own.
+  The T3S takes the raw 16-bit stream after the UVC Zoom Absolute command `0x8004`; it has a narrower field of
+  view (~28 x 21 degrees, 13 mm lens), a default range of -20..120 C (+/-3 C), and heatlayer closes its shutter
+  about every 3 minutes for automatic recalibration (holding the last picture while the shutter is closed).
 - The **printed mount**, which holds the camera at the front centre of the visor (a remix of
   [Bonn Mounts](https://www.printables.com/model/1902859); print files on
   [Printables](https://www.printables.com/model/1972508) and
@@ -138,6 +145,9 @@ the Python path runs, and `heatlayer status` says which. Normal use needs none o
   correction, so shiny, distant or small things can read further off than that. Trust differences more than
   absolute numbers.
 - **Not for decisions that matter.** Do not use it for electrical, medical, fire or safety decisions.
+- **Camera model for the T3S.** The shipped default model is fitted for a P2 Pro in the printed mount; a connected
+  T3S gets the starter `share/camera-t3s.json` instead (unless you have your own camera.json). Its intrinsics are
+  only a datasheet-FOV estimate and its lens pose is a front-centre guess, so use **Nudge** or a proper fit.
 - **Room alignment rests on an undocumented SteamVR interface.** heatlayer reads the room-depth mesh SteamVR uses
   for passthrough, using the types in Valve's published `openvr_capi.h` and the queue names FramePort published
   (see [CREDITS.md](CREDITS.md)). Valve does not document it, so a SteamVR update can break the depth alignment. If that happens
@@ -161,7 +171,7 @@ record people.
 ## Support
 
 Best effort, by one person, in spare time. Issues are welcome; bug reports with `heatlayer status` output help
-most. Out of scope: other thermal cameras, other headsets, and PC-VR.
+most. Out of scope: other thermal cameras (beyond P2 Pro and T3S), other headsets, and PC-VR.
 
 ## Credits and licence
 

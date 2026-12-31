@@ -96,6 +96,20 @@ def parse_config(desc):
     return alts, frames
 
 
+def parse_terminal(desc):
+    """Raw configuration descriptor -> the camera terminal ID used for UVC camera controls (default 1)."""
+    i = 0
+    while i + 2 <= len(desc):
+        ln, ty = desc[i], desc[i + 1]
+        if ln < 2:
+            break
+        d = desc[i:i + ln]
+        if ty == 0x24 and ln >= 4 and d[2] == 2:      # CS_INTERFACE, VC INPUT_TERMINAL
+            return d[3]
+        i += ln
+    return 1
+
+
 PROBE = struct.Struct("<HBBIHHHHHII")             # UVC 1.0 probe/commit, 26 bytes
 
 
@@ -159,9 +173,14 @@ class PortGate:
 
 
 class UvcCam:
-    def __init__(self, vid, pid, fmt=1, frame=1, interval=None, vs_iface=1, ntransfers=8, npackets=32):
+    def __init__(self, vid, pid, fmt=1, frame=1, interval=None, vs_iface=1, ntransfers=8, npackets=32,
+                 zoom=None, profile=None, settle=0.0, shutter_interval=None, shutter_settle=1.2):
         self.vid, self.pid, self.fmt, self.frame, self.interval = vid, pid, fmt, frame, interval
         self.vs, self.ntr, self.npk = vs_iface, ntransfers, npackets
+        self.zoom, self.profile, self.term_id = zoom, profile, 1
+        self.settle, self._settled = settle, False
+        self.shutter_interval, self.shutter_settle = shutter_interval, shutter_settle
+        self._shutter_until = 0.0
         self.lib, self.ctx, self.h = _lib(), C.c_void_p(), None
         self.stats = dict(frames=0, short=0, err=0, hdr=0, packets=0, empty=0, dropped=0)
         self._xfers, self._bufs, self._live = [], [], 0
@@ -176,6 +195,17 @@ class UvcCam:
             raise UsbError(f"{what}: {self.lib.libusb_error_name(r).decode()}")
         return r
 
+    def zoom_abs(self, value):
+        """Set the UVC camera terminal's Zoom Absolute control (the Xtherm command channel)."""
+        body = struct.pack("<H", int(value))
+        self._ck(self._ctrl(0x21, 0x01, 0x0b00, (self.term_id << 8) | 0, body), "zoom")
+
+    def shutter(self):
+        """Close the Xtherm shutter for its automatic recalibration (it reopens by itself after ~1 s)."""
+        if self.zoom is not None:
+            self.zoom_abs(0x8000)
+            self._shutter_until = time.monotonic() + self.shutter_settle
+
     def _ctrl(self, rt, req, val, idx, data_or_len, timeout=1000):
         if isinstance(data_or_len, int):
             buf = C.create_string_buffer(data_or_len)
@@ -185,6 +215,8 @@ class UvcCam:
         return self._ck(self.lib.libusb_control_transfer(self.h, rt, req, val, idx, buf, len(data_or_len), timeout), "control")
 
     def open(self):
+        if self.h:                                          # already open (e.g. cameras.open_camera then `with`)
+            return self
         self.gate.on()
         try:
             return self._open()
@@ -200,8 +232,13 @@ class UvcCam:
         self.lib.libusb_set_auto_detach_kernel_driver(self.h, 1)
         cfg = self._ctrl(0x80, 6, 0x0200, 0, 4096)            # GET_DESCRIPTOR(CONFIGURATION)
         self.alts, self.frames_offered = parse_config(cfg)
+        self.term_id = parse_terminal(cfg)
         for iface in (0, self.vs):
             self._ck(self.lib.libusb_claim_interface(self.h, iface), f"claim {iface}")
+        if self.frame is None:
+            offered = [f for f in self.frames_offered if f[0] == self.vs]
+            if offered:
+                self.frame = offered[0][2]
         cur = PROBE.unpack(self._ctrl(0xA1, 0x81, 0x0100, self.vs, PROBE.size))     # GET_CUR probe
         want = list(cur)
         want[0], want[1], want[2] = 1, self.fmt, self.frame
@@ -212,6 +249,8 @@ class UvcCam:
         self._ctrl(0x21, 0x01, 0x0200, self.vs, PROBE.pack(*got))                    # SET_CUR commit
         self.probe = dict(zip(("hint", "format", "frame", "interval", "key", "pframe", "quality", "window", "delay",
                                "max_frame", "max_payload"), got))
+        if self.zoom is not None:                                                     # before streaming starts
+            self.zoom_abs(self.zoom)
         self.frame_bytes = got[9]
         need = got[10]
         cands = sorted((eps[0][2], alt) for (i, alt), eps in self.alts.items()
@@ -282,6 +321,8 @@ class UvcCam:
 
     def frames(self, n=None, timeout=5.0):
         """Yield (time, frame bytes) until n frames, a stop(), or `timeout` s with no frame (raises)."""
+        settle_until = time.monotonic() + self.settle if not self._settled else 0.0
+        self._settled = True
         L = thermalnative.lib() if not self._xfers and os.environ.get("HEATLAYER_NATIVE_USB") == "1" else None
         if L is not None:
             yield from self._frames_native(L, n, timeout)
@@ -289,14 +330,25 @@ class UvcCam:
         if not self._xfers:
             self._submit_all()
         tv, got, last = _Timeval(0, 100000), 0, time.monotonic()
+        next_shutter = (time.monotonic() + self.shutter_interval) if self.shutter_interval else None
         while not self._stop and (n is None or got < n):
             self.lib.libusb_handle_events_timeout(self.ctx, C.byref(tv))
             if self._gone:
                 raise UsbError("camera unplugged")
+            now = time.monotonic()
+            if next_shutter is not None and now >= next_shutter:
+                try:
+                    self.shutter()                          # holds the last picture while the shutter is closed
+                except UsbError:
+                    pass
+                next_shutter = now + self.shutter_interval
             while self._out and (n is None or got < n):
+                t, data = self._out.pop(0)
+                if time.monotonic() < self._shutter_until or time.monotonic() < settle_until:
+                    continue
                 last = time.monotonic()
                 got += 1
-                yield self._out.pop(0)
+                yield t, data
             if len(self._out) > 4:                         # a slow consumer gets the newest frames, not a backlog
                 self.stats["dropped"] += len(self._out) - 2
                 del self._out[:-2]
@@ -313,13 +365,23 @@ class UvcCam:
             if r != 0:
                 raise UsbError(f"submit: {self.lib.libusb_error_name(r).decode()}")
         buf, t, got, last = C.create_string_buffer(self.frame_bytes), C.c_double(), 0, time.monotonic()
+        next_shutter = (time.monotonic() + self.shutter_interval) if self.shutter_interval else None
         while not self._stop and (n is None or got < n):
+            now = time.monotonic()
+            if next_shutter is not None and now >= next_shutter:
+                try:
+                    self.shutter()
+                except UsbError:
+                    pass
+                next_shutter = now + self.shutter_interval
             k = L.uvc_pump(self._nat, self.ctx, 100000, buf, self.frame_bytes, C.byref(t))
             if k < 0:
                 self._gone = True
                 self._sync_stats(L)
                 raise UsbError("camera unplugged")
             if k:
+                if time.monotonic() < self._shutter_until:
+                    continue
                 last = time.monotonic()
                 got += 1
                 self._sync_stats(L)
@@ -358,6 +420,11 @@ class UvcCam:
             self._xfers = []
             if not self._gone:
                 self.lib.libusb_set_interface_alt_setting(self.h, self.vs, 0)   # alt 0 = the camera stops sending
+                if self.zoom is not None:
+                    try:
+                        self.zoom_abs(0)                                        # back to the normal picture
+                    except UsbError:
+                        pass
                 for iface in (self.vs, 0):
                     self.lib.libusb_release_interface(self.h, iface)
             self.lib.libusb_close(self.h)

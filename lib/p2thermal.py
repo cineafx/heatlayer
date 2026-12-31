@@ -19,6 +19,7 @@ import sys
 import zlib
 
 import thermalnative
+import thermalt3s
 
 W, H = 256, 192
 PIC = W * H * 2                      # the YUYV half
@@ -33,6 +34,7 @@ def kelvin64_to_c(v):
 
 class Frame:
     """One P2 frame. .luma = W*H bytes (the camera's picture), .raw = array('H') of W*H, row-major."""
+    width, height = W, H
     __slots__ = ("t", "luma", "raw", "_st")
 
     def __init__(self, data, t=0.0):
@@ -69,6 +71,15 @@ class Frame:
         return dict(min=round(kelvin64_to_c(lo), 2), max=round(kelvin64_to_c(hi), 2),
                     centre=round(self.temp_at(W // 2, H // 2), 2),
                     min_xy=(ilo % W, ilo // W), max_xy=(ihi % W, ihi // W))
+
+
+def make_frame(data, t=0.0):
+    """Decode a raw frame from the camera or a recording by its size (P2 Pro or T3S)."""
+    if len(data) == FRAME:
+        return Frame(data, t)
+    if len(data) == thermalt3s.FRAME:
+        return thermalt3s.Frame(data, t)
+    raise ValueError(f"unknown thermal frame size {len(data)} bytes")
 
 
 # ---- recordings
@@ -174,28 +185,28 @@ def _mark(buf, bw, bh, x, y, rgb):
 STRIP = 22                                   # rows under the picture for the read
 
 
-def orient(f, flip):
+def orient(f, flip, w=W, h=H):
     """flip: '' | 'h' | 'v' | 'hv' (hv = 180 deg). Returns (luma bytes, map (x,y) -> displayed (x,y))."""
-    rows = [f.luma[y * W:(y + 1) * W] for y in range(H)]
+    rows = [f.luma[y * w:(y + 1) * w] for y in range(h)]
     if "h" in flip:
         rows = [r[::-1] for r in rows]
     if "v" in flip:
         rows.reverse()
 
     def at(x, y):
-        return (W - 1 - x if "h" in flip else x, H - 1 - y if "v" in flip else y)
+        return (w - 1 - x if "h" in flip else x, h - 1 - y if "v" in flip else y)
     return b"".join(rows), at
 
 
-def _marked(buf, s, at, markers):
+def _marked(buf, s, at, markers, w=W, h=H):
     """The white cross on the hottest pixel, cyan on the coldest, a green tick at the centre."""
     if markers:
-        _mark(buf, W, H, *at(*s["max_xy"]), (255, 255, 255))
-        _mark(buf, W, H, *at(*s["min_xy"]), (0, 230, 255))
-        cx, cy = W // 2, H // 2
+        _mark(buf, w, h, *at(*s["max_xy"]), (255, 255, 255))
+        _mark(buf, w, h, *at(*s["min_xy"]), (0, 230, 255))
+        cx, cy = w // 2, h // 2
         for d in (-2, -1, 1, 2):
             for xx, yy in ((cx + d, cy), (cx, cy + d)):
-                buf[(yy * W + xx) * 4:(yy * W + xx) * 4 + 4] = b"\x80\xff\x80\xff"
+                buf[(yy * w + xx) * 4:(yy * w + xx) * 4 + 4] = b"\x80\xff\x80\xff"
     return buf
 
 
@@ -204,30 +215,38 @@ def texture(f, pal="iron", flip="", markers=True, readout=True, note=None):
     strip under it: '21.8  34.6  27.0' in the crosses' colours = min, max, centre pixel (degrees C).
     markers=False leaves out the crosses and the centre tick; readout=False leaves the strip fully transparent
     (the texture keeps its size, so the panel's placement does not move when the numbers are switched off)."""
-    luma, at = orient(f, flip)
+    w, h = getattr(f, "width", W), getattr(f, "height", H)
+    luma, at = orient(f, flip, w, h)
     rt, gt, bt = _tables(pal)
-    th = H + STRIP
-    buf = bytearray(W * th * 4)
-    n = W * H
+    th = h + STRIP
+    buf = bytearray(w * th * 4)
+    n = w * h
     buf[0:n * 4:4] = luma.translate(rt)
     buf[1:n * 4:4] = luma.translate(gt)
     buf[2:n * 4:4] = luma.translate(bt)
     buf[3:n * 4:4] = b"\xff" * n
     s = f.stats()
     if note:                                         # a status note (a calibration talking to the wearer) in yellow
-        buf[n * 4 + 3::4] = b"\xff" * (W * STRIP)
-        _marked(buf, s, at, markers)
-        draw_text(buf, W, 3, H + (STRIP - 10) // 2, note.upper()[:31], 2, (255, 220, 0))
-        return W, th, bytes(buf)
+        buf[n * 4 + 3::4] = b"\xff" * (w * STRIP)
+        _marked(buf, s, at, markers, w, h)
+        draw_text(buf, w, 3, h + (STRIP - 10) // 2, note.upper()[:max(1, (w - 6) // 8)], 2, (255, 220, 0))
+        return w, th, bytes(buf)
     if not readout:                                  # the strip stays, fully transparent (zeroed RGBA)
-        return W, th, bytes(_marked(buf, s, at, markers))
-    buf[n * 4 + 3::4] = b"\xff" * (W * STRIP)          # the strip: opaque black
-    _marked(buf, s, at, markers)
-    y0 = H + (STRIP - 15) // 2
-    draw_text(buf, W, 4, y0, f"{s['min']:.1f}", 3, (0, 230, 255))           # colour says which: cold cross,
-    draw_text(buf, W, 92, y0, f"{s['max']:.1f}", 3, (255, 255, 255))        # hot cross, centre tick; 6 glyphs
-    draw_text(buf, W, 180, y0, f"{s['centre']:.1f}", 3, (128, 255, 128))    # (-10.5, 100.5) fit 88 px each
-    return W, th, bytes(buf)
+        return w, th, bytes(_marked(buf, s, at, markers, w, h))
+    buf[n * 4 + 3::4] = b"\xff" * (w * STRIP)          # the strip: opaque black
+    _marked(buf, s, at, markers, w, h)
+    y0 = h + (STRIP - 15) // 2
+    if w == W:
+        xs = (4, 92, 180)                            # the original P2 layout: 6 glyphs at scale 3, 88 px each
+    else:
+        gap = max(2, w // 64)
+        block = 6 * 4 * 3
+        between = max(0, round((w - 3 * block - 2 * gap) / 2))
+        xs = tuple(gap + i * (block + between) for i in range(3))
+    draw_text(buf, w, xs[0], y0, f"{s['min']:.1f}", 3, (0, 230, 255))      # colour says which: cold cross,
+    draw_text(buf, w, xs[1], y0, f"{s['max']:.1f}", 3, (255, 255, 255))    # hot cross, centre tick; 6 glyphs
+    draw_text(buf, w, xs[2], y0, f"{s['centre']:.1f}", 3, (128, 255, 128))
+    return w, th, bytes(buf)
 
 
 def flrgba(w, h, rgba):
