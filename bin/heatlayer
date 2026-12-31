@@ -5,6 +5,7 @@
   heatlayer show [--pal iron|rainbow|grey] [--flip h|v|hv] [--fps 15] [--alpha 0.55]
                                      turn the thermal view on (settings below are remembered)
   heatlayer stop | toggle            turn it off | on if off, off if on
+  heatlayer service on|off|toggle    the Thermal dashboard page's user service (enable+start or stop+disable it)
   heatlayer status                   running?, frame rates, CPU, the last reading, battery (JSON)
   heatlayer marks on|off|toggle      the crosshairs: white on the hottest pixel, cyan on the coldest, a green
                                      tick at the centre
@@ -704,6 +705,37 @@ def cmd_toggle(a):
     return cmd_stop(a) if show_pid() else cmd_show(argparse.Namespace(from_file=None, no_overlay=False))
 
 
+def _systemctl(*args):
+    try:
+        r = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+    except OSError as ex:
+        print(f"heatlayer service: systemctl: {ex}", file=sys.stderr)
+        return 1
+    if r.returncode != 0:
+        msg = (r.stderr or r.stdout).strip()
+        print(f"heatlayer service: systemctl {' '.join(args)}: {msg or 'failed'}", file=sys.stderr)
+    return r.returncode
+
+
+def cmd_service(a):
+    """The dashboard page service (heatlayer-dash.service): on = enable + start, off = stop + disable."""
+    unit = "heatlayer-dash.service"
+    state = a.state
+    if state == "toggle":
+        rc = subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode
+        state = "off" if rc == 0 else "on"
+    if state == "on":
+        rc = _systemctl("enable", "--now", unit)
+        if rc == 0:
+            print("heatlayer service: on")
+        return rc
+    cmd_stop(None)
+    rc = _systemctl("disable", "--now", unit)
+    if rc == 0:
+        print("heatlayer service: off")
+    return rc
+
+
 def cmd_status(a):
     pid = show_pid()
     st = {}
@@ -1332,6 +1364,7 @@ def main():
     r.add_argument("--no-overlay", action="store_true")
     for name in ("stop", "toggle", "status", "dash", "probe"):
         sp.add_parser(name)
+    sp.add_parser("service").add_argument("state", choices=["on", "off", "toggle"])
     for name in ("marks", "readout", "stereo", "tint", "swap-eyes", "developer", "lab", "hands", "warm-gate"):   # lab: developer's old name
         sp.add_parser(name).add_argument("state", choices=["on", "off", "toggle"])
     sp.add_parser("anchor").add_argument("mode", choices=["world", "head", "toggle"])
@@ -1366,7 +1399,7 @@ def main():
     migrate()
     if a.cmd in ("record", "grab", "tap"):
         no_record_refuse("heatlayer", f"thermal frames ({a.cmd})")
-    return {"swap-eyes": cmd_switch, "warm-gate": cmd_switch, **dict(hands=cmd_switch, show=cmd_show, _show=cmd_show_run, stop=cmd_stop, toggle=cmd_toggle, status=cmd_status,
+    return {"swap-eyes": cmd_switch, "warm-gate": cmd_switch, **dict(hands=cmd_switch, show=cmd_show, _show=cmd_show_run, stop=cmd_stop, toggle=cmd_toggle, service=cmd_service, status=cmd_status,
                 marks=cmd_switch, readout=cmd_switch, stereo=cmd_switch, tint=cmd_switch, developer=cmd_switch, lab=cmd_switch, anchor=cmd_anchor, model=cmd_model,
                 lag=cmd_lag, depth=cmd_depth, fit=cmd_fit, nudge=cmd_nudge, capture=cmd_capture, hint=cmd_hint, align=cmd_align, dash=cmd_dash,
                 probe=cmd_probe, grab=cmd_grab, tap=cmd_tap, note=cmd_note, record=cmd_record, render=cmd_render)}[a.cmd](a)

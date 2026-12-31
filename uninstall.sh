@@ -33,6 +33,8 @@ rmdir "$unitdir" "$HOME/.config/systemd" 2>/dev/null || true      # only if we l
 if [ -L "$bindir/$name" ] && [ "$(readlink "$bindir/$name")" = "$share/bin/$name" ]; then
     rm -f "$bindir/$name"
 fi
+rm -f "$HOME/.local/share/applications/heatlayer-dashboard.desktop"
+rmdir "$HOME/.local/share/applications" 2>/dev/null || true
 if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR/$name" ] && [ ! -L "$XDG_RUNTIME_DIR/$name" ]; then
     rm -rf "$XDG_RUNTIME_DIR/$name"
 fi

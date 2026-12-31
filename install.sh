@@ -18,6 +18,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 name=heatlayer
 share="$HOME/.local/share/$name"
 bindir="$HOME/.local/bin"
+appdir="$HOME/.local/share/applications"
 unitdir="$HOME/.config/systemd/user"
 unit="$name-dash.service"
 steamvr="${STEAMVR:-/opt/steamvr}"
@@ -49,7 +50,7 @@ rm -rf "$tmp"
 mkdir -p "$tmp/bin" "$tmp/lib" "$tmp/share" "$bindir" "$unitdir"
 cp -L "$here/bin/$name" "$tmp/bin/"
 cp -L "$here"/lib/*.py "$tmp/lib/"
-cp -L "$here/share/camera-default.json" "$tmp/share/"
+cp -L "$here"/share/* "$tmp/share/"
 cp -L "$here/uninstall.sh" "$tmp/"
 echo "building heatlayer-overlay..."
 nice -n 10 g++ -O2 -o "$tmp/heatlayer-overlay" "$here/src/heatlayer-overlay.cpp" -I"$headers" \
@@ -58,6 +59,17 @@ nice -n 10 g++ -O2 -o "$tmp/heatlayer-overlay" "$here/src/heatlayer-overlay.cpp"
 rm -rf "$share"
 mv "$tmp" "$share"
 ln -sfn "$share/bin/$name" "$bindir/$name"
+mkdir -p "$appdir"
+cat > "$appdir/heatlayer-dashboard.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Heatlayer Dashboard
+Comment=Toggle the Thermal page in SteamVR's dashboard service
+Exec=$bindir/$name service toggle
+Icon=$share/share/heatlayer.svg
+Terminal=false
+Categories=Utility;
+EOF
 install -m 644 "$here/systemd/$unit" "$unitdir/$unit"
 if systemctl --user daemon-reload 2>/dev/null; then
     systemctl --user enable "$unit"
@@ -68,4 +80,5 @@ else
 fi
 echo "$name installed. In the headset: open the SteamVR dashboard and pick the Thermal page,"
 echo "or run:  $name toggle"
+echo "Desktop launcher: Heatlayer Dashboard."
 case ":$PATH:" in *":$bindir:"*) ;; *) echo "($bindir is not on your PATH; use the full path, or add it)" ;; esac

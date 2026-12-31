@@ -377,10 +377,15 @@ class Install(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
             share = os.path.join(home, ".local", "share", "heatlayer")
             for p in ("bin/heatlayer", "lib/p2thermal.py", "lib/uvclite.py", "lib/thermaldash.py", "heatlayer-overlay",
-                      "share/camera-default.json"):
+                      "share/camera-default.json", "share/heatlayer.svg"):
                 self.assertTrue(os.path.exists(os.path.join(share, p)), p)
                 self.assertFalse(os.path.islink(os.path.join(share, p)), p)
             self.assertTrue(os.path.islink(os.path.join(home, ".local", "bin", "heatlayer")))
+            p = os.path.join(home, ".local", "share", "applications", "heatlayer-dashboard.desktop")
+            self.assertTrue(os.path.exists(p))
+            body = open(p).read()
+            self.assertIn(f"Exec={home}/.local/bin/heatlayer service toggle", body)
+            self.assertIn("Icon=" + os.path.join(share, "share", "heatlayer.svg"), body)
             self.assertIn("enable heatlayer-dash.service", open(log).read())
             run = os.path.join(t, "run")                         # the installed copy finds its shipped camera model
             os.makedirs(run)
@@ -403,6 +408,8 @@ class Install(unittest.TestCase):
             self.assertFalse(os.path.exists(share))
             self.assertFalse(os.path.lexists(os.path.join(home, ".local", "bin", "heatlayer")))
             self.assertFalse(os.path.exists(os.path.join(home, ".config", "systemd", "user", "heatlayer-dash.service")))
+            self.assertFalse(os.path.exists(os.path.join(home, ".local", "share", "applications",
+                                                         "heatlayer-dashboard.desktop")))
             self.assertTrue(os.path.exists(os.path.join(cfg, "view.json")))   # settings are the user's: kept
             self.assertIn("disable --now heatlayer-dash.service", open(log).read())
             # installed again, then removed by the copy in share with --purge: nothing of ours is left in the home

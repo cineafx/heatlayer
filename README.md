@@ -58,6 +58,8 @@ cd heatlayer
 
 It builds one small program with the headset's own compiler (a few seconds) and installs everything in your home
 folder, where SteamOS updates leave it alone. Checked on SteamOS 0.5.11 with SteamVR 2.19.5 (December 2026).
+It also adds a desktop launcher, **Heatlayer Dashboard** (`heatlayer service toggle`), for the Steam Frame
+"Launch Program" dock.
 
 What the build needs, all of which came with SteamOS 0.5.11 on the headset: `g++`, the OpenVR headers from SteamVR's
 own `hellovr_vulkan_linux` sample, and `libEGL`, `libGLESv2` and `libgbm`. If `install.sh` says one is missing,
@@ -84,6 +86,7 @@ The same from a shell. If your shell says `heatlayer: command not found`, use `~
 
 ```sh
 heatlayer toggle            # on / off
+heatlayer service off       # stop + disable the Thermal dashboard page (on to bring it back)
 heatlayer marks off         # crosshairs: on | off | toggle
 heatlayer readout off       # numbers:    on | off | toggle
 heatlayer nudge             # line the picture up with the room
