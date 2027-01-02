@@ -98,13 +98,15 @@ def parse_config(desc):
 
 def parse_terminal(desc):
     """Raw configuration descriptor -> the camera terminal ID used for UVC camera controls (default 1)."""
-    i = 0
+    i, vc = 0, False
     while i + 2 <= len(desc):
         ln, ty = desc[i], desc[i + 1]
         if ln < 2:
             break
         d = desc[i:i + ln]
-        if ty == 0x24 and ln >= 4 and d[2] == 2:      # CS_INTERFACE, VC INPUT_TERMINAL
+        if ty == 4 and len(d) >= 7:                   # INTERFACE
+            vc = d[5] == 14 and d[6] == 1             # class Video, subclass VideoControl
+        elif vc and ty == 0x24 and len(d) >= 4 and d[2] == 2:   # CS_INTERFACE, VC INPUT_TERMINAL
             return d[3]
         i += ln
     return 1
@@ -325,7 +327,7 @@ class UvcCam:
         self._settled = True
         L = thermalnative.lib() if not self._xfers and os.environ.get("HEATLAYER_NATIVE_USB") == "1" else None
         if L is not None:
-            yield from self._frames_native(L, n, timeout)
+            yield from self._frames_native(L, n, timeout, settle_until)
             return
         if not self._xfers:
             self._submit_all()
@@ -355,7 +357,7 @@ class UvcCam:
             if time.monotonic() - last > timeout:
                 raise UsbError(f"no frame in {timeout:.0f} s ({self.stats})")
 
-    def _frames_native(self, L, n, timeout):
+    def _frames_native(self, L, n, timeout, settle_until=0.0):
         if self._nat is None:
             g = L.uvc_new(self.h, self.ep, self.pkt, self.ntr, self.npk, self.frame_bytes)
             if not g:
@@ -380,7 +382,7 @@ class UvcCam:
                 self._sync_stats(L)
                 raise UsbError("camera unplugged")
             if k:
-                if time.monotonic() < self._shutter_until:
+                if time.monotonic() < self._shutter_until or time.monotonic() < settle_until:
                     continue
                 last = time.monotonic()
                 got += 1

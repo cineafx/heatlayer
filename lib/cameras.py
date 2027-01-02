@@ -63,8 +63,9 @@ def connected_profile():
 def open_camera(**kw):
     """Open whichever known camera is connected, as a uvclite.UvcCam with .profile set."""
     import uvclite
+    connected = connected_profile()
     last = None
-    for prof in PROFILES:
+    for prof in ((connected,) if connected else PROFILES):
         cam = uvclite.UvcCam(prof["vid"], prof["pid"], fmt=prof["fmt"], frame=prof["frame"],
                              interval=prof["interval"], zoom=prof["zoom"], profile=prof,
                              settle=prof.get("settle", 0.0),
@@ -75,6 +76,6 @@ def open_camera(**kw):
             return cam.open()
         except uvclite.UsbError as ex:
             last = ex
-            if not str(ex).startswith("no "):        # present but failed: report that, don't hide it
+            if connected or not str(ex).startswith("no "):   # present but failed: report that, don't hide it
                 raise
     raise last

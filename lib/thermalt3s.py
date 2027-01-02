@@ -21,7 +21,7 @@ import sys
 W, H = 384, 288
 STREAM_H = H + 4                       # 4 metadata rows
 FRAME = W * STREAM_H * 2               # 224,256 bytes
-PIC = W * H * 2                        # 110,592 bytes (counts)
+PIC = W * H * 2                        # 110,592 counts (221,184 bytes)
 
 CMD_SHUTTER = 0x8000
 CMD_MODE_TEMP = 0x8004
@@ -46,7 +46,7 @@ def _valid_float(v):
 
 
 def _compare_pn(meta_buf, fpa_tmp):
-    """FPA temperature scaling for width 384 (0x180), after InfiCamPlus ComparePN.""" 
+    """FPA temperature scaling for width 384 (0x180), after InfiCamPlus ComparePN."""
     version = meta_buf[0x950:0x950 + 15].split(b"\0", 1)[0].decode("ascii", "replace")
     other_model = ("312" not in version) and ("DX300" not in version)
     temp_offset = -0x1e78 if other_model else -0x1ad3
@@ -55,7 +55,7 @@ def _compare_pn(meta_buf, fpa_tmp):
 
 
 def _fill_low_tail(table):
-    """Fill the invalid low-count prefix with a gentle increasing tail (as InfiCamPlus does).""" 
+    """Fill the invalid low-count prefix with a gentle increasing tail (as InfiCamPlus does)."""
     n = len(table)
     first = 0
     while first < n and table[first] == -273.0:
@@ -118,7 +118,8 @@ def temperature_table(meta, meta_buf, range_mode=120, lens=130):
         raise ValueError("invalid environment settings in frame metadata")
 
     # key over the values the table depends on (not every metadata word changes per frame)
-    key = (range_mode, lens, tuple(m[0:2]), tuple(m[offset_cal:offset_cal + 0x8b]))
+    key = (range_mode, lens, meta_buf[0x950:0x95f], tuple(m[0:2]),
+           tuple(m[offset_cal:offset_cal + 0x8b]))
     if key == _TABLE_KEY and _TABLE is not None:
         return _TABLE, key
 
@@ -140,7 +141,6 @@ def temperature_table(meta, meta_buf, range_mode=120, lens=130):
 
     raw_offset_cal = 0
     if range_mode == 120:
-        raw_offset_cal = int(0xaa)
         raw_offset_cal = max(int(fpa_tmp * -7.05 + 390.0), 0)
     adjusted_ref_pixel = int(ref_pixel) - raw_offset_cal
 

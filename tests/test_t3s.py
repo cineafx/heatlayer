@@ -20,7 +20,7 @@ import uvclite  # noqa: E402
 from test_heatlayer import load_cli  # noqa: E402
 
 
-def synthetic_t3s(hot=(204, 48), cold=(383, 285), base=5597, t=0.0):
+def synthetic_t3s(hot=(204, 48), cold=(383, 285), base=5597):
     """A raw-mode T3S frame with the metadata shape captured from a real T3S-A13."""
     words = array.array("H", [base] * (t3.W * t3.H))
     words[hot[1] * t3.W + hot[0]] = 5636
@@ -40,8 +40,7 @@ def synthetic_t3s(hot=(204, 48), cold=(383, 285), base=5597, t=0.0):
                         (0x7f, 0.0), (0x81, 25.0), (0x83, 25.0), (0x85, 0.45), (0x87, 0.98)):
         struct.pack_into("<f", meta, (oc + word) * 2, value)
     meta[oc + 0x89] = 1                                    # distance
-    meta_buf = meta.tobytes()
-    meta_buf = bytearray(meta_buf)
+    meta_buf = bytearray(meta.tobytes())
     meta_buf[0x950:0x950 + 8] = b"T3S-A13\0"
     data = words.tobytes() + bytes(meta_buf)
     assert len(data) == t3.FRAME
@@ -127,15 +126,18 @@ class T3SProfile(unittest.TestCase):
             shutil.rmtree(home)
 
     def test_parse_terminal(self):
-        # a tiny configuration descriptor carrying an INPUT_TERMINAL id 1 and a bogus later one
-        desc = bytes([0x0b, 0x24, 2, 1, 0, 0, 0]) + bytes([9, 4, 1, 0, 0, 14, 2, 0, 0])
-        self.assertEqual(uvclite.parse_terminal(desc), 1)
-        self.assertEqual(uvclite.parse_terminal(bytes([9, 4, 1, 0, 0, 14, 2, 0, 0])), 1)
+        vc = bytes([9, 4, 0, 0, 1, 14, 1, 0, 0])          # VideoControl interface
+        terminal = bytes([8, 0x24, 2, 7, 1, 0, 0, 0])     # VC INPUT_TERMINAL, id 7
+        vs = bytes([9, 4, 1, 0, 1, 14, 2, 0, 0])          # VideoStreaming interface
+        vs_output = bytes([9, 0x24, 2, 9, 1, 0, 7, 0, 0]) # VS OUTPUT_TERMINAL, not the camera control terminal
+        self.assertEqual(uvclite.parse_terminal(vc + terminal + vs + vs_output), 7)
+        self.assertEqual(uvclite.parse_terminal(vs + vs_output), 1)
 
 
 class T3SView(unittest.TestCase):
     def test_render_t3s_recording(self):
         home = tempfile.mkdtemp()
+        old_argv = sys.argv
         try:
             m = load_cli(home)
             rec = os.path.join(home, "t3s.p2rec")
@@ -150,6 +152,7 @@ class T3SView(unittest.TestCase):
             self.assertIn("384 310", so.getvalue())
             self.assertTrue(os.path.exists(out))
         finally:
+            sys.argv = old_argv
             shutil.rmtree(home)
 
 
