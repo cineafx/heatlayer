@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: MIT
+# Thermometry adapted from InfiCamPlus (https://github.com/diminDDL/InfiCamPlus),
+# Copyright (c) 2022-2025 Netman and diminDDL, MIT licensed (see CREDITS.md).
 """thermalt3s — frame decoding for the InfiRay/Xtherm T3S (T3S-A13) thermal camera.
 
 The T3S streams UVC YUYV at 384 x 292, 25 fps.  After the UVC Zoom Absolute control is set to
 0x8004 the stream is 14-bit sensor counts: 384 x 288 little-endian uint16 words, followed by 4
 rows of metadata (calibration constants, shutter/FPA temperatures, environment settings).
 
-The protocol and the radiometric conversion follow the published reverse engineering by
-Netman's InfiCam and diminDDL's InfiCamPlus (MIT licensed):
-  https://github.com/diminDDL/InfiCamPlus  libinficam/src/main/jni/InfiCam/InfiFrame.cpp
-The code here is an independent pure-Python port for heatlayer (the headset has no numpy).
+The protocol and radiometric conversion are translated from InfiCamPlus's InfiFrame.cpp and
+TemperatureExtrapolation.h (MIT licensed; see CREDITS.md for attribution and licence notice).
+The implementation is pure Python (the headset has no numpy).
 
 Like p2thermal.Frame, a Frame exposes .luma, .raw (sensor counts here), .stats() and .temp_at().
 """
@@ -26,7 +27,7 @@ CMD_SHUTTER = 0x8000
 CMD_MODE_TEMP = 0x8004
 CMD_RANGE_120 = 0x8020
 CMD_RANGE_400 = 0x8021   # tested live: switches the metadata reference pixel 6000 -> 2000;
-                         # not exposed by the UI yet (see t3s-work/HIGH-RANGE.md before wiring it)
+                         # not exposed by the UI yet
 
 OFFSET_CAL = 0x480                     # metadata word offset for width 384 (0x180)
 METADATA_WORDS = W * 4

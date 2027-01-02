@@ -1,8 +1,9 @@
 # Credits
 
-heatlayer's code is original and MIT-licensed (see [LICENSE](LICENSE)). No code was copied from the projects
-below; what they gave us are facts about the hardware and interfaces, which we checked against our own camera and
-headset. They are credited because their published work showed the way.
+heatlayer's code is MIT-licensed (see [LICENSE](LICENSE)). Except where noted below (the T3S thermometry is a
+translation of MIT-licensed InfiCamPlus code), no code was copied from the projects below; what they gave us are
+facts about the hardware and interfaces, which we checked against our own camera and headset. They are credited
+because their published work showed the way.
 
 ## InfiRay P2 Pro frame format
 
@@ -20,13 +21,35 @@ specification; it sends no vendor-specific commands to the camera.
 
 ## InfiRay/Xtherm T3S protocol and thermometry
 
-heatlayer's T3S support (`lib/thermalt3s.py`) uses the Xtherm command set and frame/metadata layout
-(the 4 metadata rows, UVC Zoom Absolute command 0x8004 and the radiometric model) documented by
-Netman's InfiCam and diminDDL's InfiCamPlus:
+heatlayer's T3S support (`lib/thermalt3s.py`) uses the Xtherm command set, frame/metadata layout and thermometry
+from Netman's [InfiCam](https://gitlab.com/netman69/inficam) and its fork
+[diminDDL/InfiCamPlus](https://github.com/diminDDL/InfiCamPlus). The pure-Python thermometry is translated from
+InfiCamPlus's `InfiCam/InfiFrame.cpp` and `InfiCam/TemperatureExtrapolation.h` (the 384-wide V1/non-raw path),
+adapted for heatlayer without numpy and checked against a real T3S-A13 capture.
 
-- [diminDDL/InfiCamPlus](https://github.com/diminDDL/InfiCamPlus) (MIT; bundled libuvc BSD, libusb LGPL)
+The InfiCamPlus code this is based on is MIT-licensed:
 
-The pure-Python decoder is heatlayer's own port, checked against a real T3S-A13 capture.
+```
+Copyright (c) 2022-2025 Netman and diminDDL
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## SteamVR room-depth mesh
 
