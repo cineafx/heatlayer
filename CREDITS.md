@@ -19,7 +19,7 @@ The P2 Pro's USB stream (256 × 384 YUYV at 25 fps: the camera's own picture in 
 heatlayer's USB reader (`lib/uvclite.py`) is a plain UVC 1.x client written from the USB Video Class
 specification; it sends no vendor-specific commands to the camera.
 
-## InfiRay/Xtherm T3S protocol and thermometry
+## InfiRay T3S protocol and thermometry
 
 heatlayer's T3S support (`lib/thermalt3s.py`) uses the Xtherm command set, frame/metadata layout and thermometry
 from Netman's [InfiCam](https://gitlab.com/netman69/inficam) and its fork

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Thermometry adapted from InfiCamPlus (https://github.com/diminDDL/InfiCamPlus),
 # Copyright (c) 2022-2025 Netman and diminDDL, MIT licensed (see CREDITS.md).
-"""thermalt3s — frame decoding for the InfiRay/Xtherm T3S (T3S-A13) thermal camera.
+"""thermalt3s — frame decoding for the InfiRay T3S (T3S-A13) thermal camera.
 
 The T3S streams UVC YUYV at 384 x 292, 25 fps.  After the UVC Zoom Absolute control is set to
 0x8004 the stream is 14-bit sensor counts: 384 x 288 little-endian uint16 words, followed by 4

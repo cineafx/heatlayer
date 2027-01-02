@@ -1,6 +1,6 @@
 # heatlayer
 
-Thermal vision on the Steam Frame: an InfiRay P2 Pro or Xtherm T3S thermal camera on the front of the headset, its heat picture
+Thermal vision on the Steam Frame: an InfiRay P2 Pro or InfiRay T3S thermal camera on the front of the headset, its heat picture
 laid over passthrough and lined up with the room.
 
 ![A cat in an open suitcase, a stove and a Christmas tree, seen as heat over the headset's passthrough](docs/media/heatlayer-reel.gif)
@@ -29,7 +29,7 @@ described below.*
     checked on a freshly reset headset.
   - **A terminal on the headset itself**, in desktop mode (enter it from the dashboard each time; don't make it the
     startup session).
-- An **InfiRay P2 Pro** (USB ID `0bda:5830`, "USB Camera") or an **InfiRay/Xtherm T3S** (USB ID `1514:0001`, "T3S-A13").
+- An **InfiRay P2 Pro** (USB ID `0bda:5830`, "USB Camera") or an **InfiRay T3S** (USB ID `1514:0001`, "T3S-A13").
   The P2 Pro is the camera the shipped mount and camera model were fitted for; the T3S is supported by
   `lib/thermalt3s.py` (384 x 288 picture, 4 metadata rows, Xtherm radiometric conversion). When a T3S is connected
   and you have no `~/.config/heatlayer/camera.json`, heatlayer uses the fitted model `share/camera-t3s.json`

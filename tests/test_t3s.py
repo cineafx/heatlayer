@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""T3S/Xtherm support on synthetic data (no camera needed)."""
+"""T3S support on synthetic data (no camera needed)."""
 import array
 import contextlib
 import io
