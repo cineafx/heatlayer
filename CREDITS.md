@@ -87,3 +87,13 @@ The printed camera mount is a separate design, published on its own as a remix o
 [Bonn Mounts](https://www.printables.com/model/1902859) under GPL-3.0, as the original requires. It is not part of
 this repository, and the software does not use or include any of it, so the mount's licence does not apply to the
 code here.
+
+### CAD files and licensing
+
+Separately from the P2 Pro mount above, the T3S accessory sleeve STEP source is included under
+`docs/cad/` (GPL-3.0; see `docs/cad/README.md`). It reuses the Bonn accessory dovetail from the
+Bonn Mounts template base and adds the T3S sleeve.
+
+The CAD design is a separate work from the software. It is not part of, linked to, or required by
+the application. Its GPL-3.0 licence applies only to the CAD design and does not change the MIT
+licence of the software code in this repository.

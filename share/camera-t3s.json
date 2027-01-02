@@ -3,8 +3,8 @@
  "model": "pinhole",
  "w": 384,
  "h": 288,
- "fx": 764.384,
- "fy": 765.7608,
+ "fx": 745.649251817168,
+ "fy": 745.649251817168,
  "cx": 191.5,
  "cy": 143.5,
  "k": [
@@ -14,23 +14,23 @@
   0.0
  ],
  "head_from_cam": [
-  0.9997215,
-  0.0065228,
-  -0.0226786,
-  -0.0045745,
-  2.91e-05,
-  -0.9613783,
-  -0.2752304,
-  0.0556114,
-  -0.023598,
-  0.2751531,
-  -0.9611108,
-  0.0
+  0.9999904807207345,
+  0.0009379226081497644,
+  -0.004261310725055986,
+  0.00312042565903349,
+  0.0,
+  -0.9766235778776545,
+  -0.2149567099056194,
+  0.027165102664997755,
+  -0.004363309284746571,
+  0.21495466367266783,
+  -0.9766142811250794,
+  -0.14012827951275036
  ],
- "rms_deg": 0.0,
- "fitted_at": "2026-12-31T00:00:00Z",
+ "rms_deg": 0.1642,
+ "fitted_at": "2027-01-02T16:22:41Z",
  "from": [
-  "datasheet field of view estimate (28.2 x 21.3 deg, 13 mm lens); lens pose copied from the P2 Pro front-centre mount"
+  "fitted from in-headset captures of a thermal checkerboard target against OpenVR head poses, 2027-01-02 (24 views; intrinsics fixed; camera roll/yaw constrained near zero; small manual yaw/pitch refinement)"
  ],
- "notes": "starter camera model for an InfiRay T3S (384 x 288): intrinsics from the datasheet FOV, not fitted; the lens pose is a guess for a front-centre mount and needs nudging or a proper fit. Copy to ~/.config/heatlayer/camera.json (or nudge from it)."
+ "notes": "fitted for an InfiRay T3S (384 x 288) mounted in the printed Bonn accessory sleeve: pinhole, field of view ~28.8 x 21.8 deg, about 12.4 deg down. Accurate roughly 1-4 m; beyond that a small far-field nudge may be needed. A different mount or camera needs its own ~/.config/heatlayer/camera.json (docs/camera-json.md)."
 }

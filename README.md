@@ -32,15 +32,17 @@ described below.*
 - An **InfiRay P2 Pro** (USB ID `0bda:5830`, "USB Camera") or an **InfiRay/Xtherm T3S** (USB ID `1514:0001`, "T3S-A13").
   The P2 Pro is the camera the shipped mount and camera model were fitted for; the T3S is supported by
   `lib/thermalt3s.py` (384 x 288 picture, 4 metadata rows, Xtherm radiometric conversion). When a T3S is connected
-  and you have no `~/.config/heatlayer/camera.json`, heatlayer uses the starter model `share/camera-t3s.json`;
-  nudge or fit it to save your own.
+  and you have no `~/.config/heatlayer/camera.json`, heatlayer uses the fitted model `share/camera-t3s.json`
+  (fitted for the T3S in the printed Bonn accessory sleeve); another mount may need Nudge or a fit of its own.
   The T3S takes the raw 16-bit stream after the UVC Zoom Absolute command `0x8004`; it has a narrower field of
   view (~28 x 21 degrees, 13 mm lens), a default range of -20..120 C (+/-3 C), and heatlayer closes its shutter
   about every 3 minutes for automatic recalibration (holding the last picture while the shutter is closed).
 - The **printed mount**, which holds the camera at the front centre of the visor (a remix of
   [Bonn Mounts](https://www.printables.com/model/1902859); print files on
   [Printables](https://www.printables.com/model/1972508) and
-  [MakerWorld](https://makerworld.com/en/models/3892088))
+  [MakerWorld](https://makerworld.com/en/models/3892088)). The T3S accessory sleeve CAD source is
+  [docs/cad/t3s-bonn-accessory.step](docs/cad/t3s-bonn-accessory.step) (GPL-3.0; see
+  [docs/cad/README.md](docs/cad/README.md)).
 - A **slim, straight USB-C extension** from the camera to the headset's USB-C port (the plug end must be no bigger
   than about 12 × 7 mm to fit the mount's slot). The one known to fit is the 1 ft CLEEFUN male-to-female extension.
 
@@ -145,9 +147,10 @@ the Python path runs, and `heatlayer status` says which. Normal use needs none o
   correction, so shiny, distant or small things can read further off than that. Trust differences more than
   absolute numbers.
 - **Not for decisions that matter.** Do not use it for electrical, medical, fire or safety decisions.
-- **Camera model for the T3S.** The shipped default model is fitted for a P2 Pro in the printed mount; a connected
-  T3S gets the starter `share/camera-t3s.json` instead (unless you have your own camera.json). Its intrinsics are
-  only a datasheet-FOV estimate and its lens pose is a front-centre guess, so use **Nudge** or a proper fit.
+- **Camera model for the T3S.** A connected T3S gets the fitted `share/camera-t3s.json` instead of the P2 Pro
+  model (unless you have your own camera.json). It is fitted for the T3S in the printed Bonn accessory sleeve,
+  roughly 1–4 m; beyond that a small far-field nudge may be needed. A different mount or camera needs its own
+  camera.json or **Nudge**.
 - **Room alignment rests on an undocumented SteamVR interface.** heatlayer reads the room-depth mesh SteamVR uses
   for passthrough, using the types in Valve's published `openvr_capi.h` and the queue names FramePort published
   (see [CREDITS.md](CREDITS.md)). Valve does not document it, so a SteamVR update can break the depth alignment. If that happens

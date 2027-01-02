@@ -126,7 +126,7 @@ SETTINGS = os.path.join(CONFIG, "view.json")
 HOOK = os.path.join(CONFIG, "on-change")
 CAMERA_JSON = os.path.join(CONFIG, "camera.json")   # your own camera model (docs/camera-json.md): always wins
 # the shipped ones: camera-default.json is fitted for a P2 Pro at the front centre of the visor;
-# camera-t3s.json is the T3S starter model (chosen automatically when a T3S is connected)
+# camera-t3s.json is fitted for the T3S in the printed Bonn accessory sleeve (chosen automatically when a T3S is connected)
 SHARE = os.path.normpath(os.path.join(HERE, "..", "share"))
 SHIPPED_DEFAULT_CAMERA = os.path.join(SHARE, "camera-default.json")
 DEFAULT_CAMERA = os.environ.get("HEATLAYER_DEFAULT_CAMERA") or SHIPPED_DEFAULT_CAMERA   # env: tests
